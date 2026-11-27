@@ -168,50 +168,67 @@ function ForecastBox({ s, p }: { s: GameState; p: Property }) {
     );
   }
   const days = (d: number) => (Number.isFinite(d) ? `${Math.ceil(d)} d` : '—');
+  const kt = (t: number) => `${Math.round(t / 1000).toLocaleString()}k t`;
   const ready = Number.isFinite(f.days);
+  const oreType =
+    f.gravelOreT > 0 && f.rockOreT > 0
+      ? `${Math.round(f.gravelOreT / 1000)}k gravel, ${Math.round(f.rockOreT / 1000)}k rock`
+      : f.rockOreT > 0
+        ? 'hard rock'
+        : f.gravelOreT > 0
+          ? 'gravel'
+          : '';
+  const notes = f.warnings.length + f.tips.length;
   return (
     <div className="forecast" data-tut="forecast">
-      <b>Pit forecast</b> <span className="small muted">(from your estimate; confidence {Math.round(f.confidence * 100)}%)</span>
+      <div className="fc-head">
+        <b>Pit forecast</b>
+        <span className="small muted" title="How much of the ore is backed by nearby drilling">
+          {Math.round(f.confidence * 100)}% conf.
+        </span>
+        {notes > 0 && (
+          <Help
+            title="Pit forecast notes"
+            label={f.warnings.length > 0 ? `⚠ ${f.warnings.length}` : '💡'}
+            btnClass={`fc-alert ${f.warnings.length > 0 ? 'warn' : 'tip'}`}
+            hint={f.warnings.length > 0 ? `${f.warnings.length} warning${f.warnings.length > 1 ? 's' : ''}` : 'Tips'}
+          >
+            {f.warnings.map((w, i) => (
+              <p key={`w${i}`} className="fc-warn">
+                ⚠ {w}
+              </p>
+            ))}
+            {f.tips.map((t, i) => (
+              <p key={`t${i}`} className="fc-tip">
+                💡 {t}
+              </p>
+            ))}
+          </Help>
+        )}
+      </div>
       <div className="kv small">
         <span>Ore</span>
         <span>
-          {Math.round(f.oreT / 1000).toLocaleString()}k t @ {f.avgGrade.toFixed(2)} g/t ({Math.round(f.gravelOreT / 1000)}k gravel ·{' '}
-          {Math.round(f.rockOreT / 1000)}k hard rock)
+          {kt(f.oreT)} @ {f.avgGrade.toFixed(2)} g/t {oreType && <span className="muted">({oreType})</span>}
         </span>
         <span>Waste</span>
-        <span>{Math.round(f.wasteT / 1000).toLocaleString()}k t</span>
+        <span>{kt(f.wasteT)}</span>
         <span>Gold</span>
-        <span>
-          {Math.round(f.containedOz).toLocaleString()} oz in the ground → {ready ? `${Math.round(f.recoveredOz).toLocaleString()} oz recovered` : 'needs equipment'}
-        </span>
-        <span>Time</span>
-        <span>
-          dig {days(f.digDays)} · mill {days(f.millDays)}
-        </span>
+        <span>{ready ? `${Math.round(f.recoveredOz).toLocaleString()} of ${Math.round(f.containedOz).toLocaleString()} oz` : 'needs equipment'}</span>
         {ready && (
           <>
+            <span>Time</span>
+            <span title={`dig ${days(f.digDays)} · mill ${days(f.millDays)}`}>{days(f.days)}</span>
             <span>Profit</span>
-            <span>
-              {money(f.revenue)} − {money(f.costs)} = <b className={f.profit >= 0 ? 'pos' : 'neg'}>{money(f.profit)}</b>
+            <span title={`${money(f.revenue)} gold − ${money(f.costs)} costs`}>
+              <b className={f.profit >= 0 ? 'pos' : 'neg'}>{money(f.profit)}</b>
             </span>
           </>
         )}
       </div>
-      {f.warnings.map((w, i) => (
-        <div key={i} className="fc-warn small">
-          ⚠ {w}
-        </div>
-      ))}
-      {f.tips.map((t, i) => (
-        <div key={i} className="fc-tip small">
-          💡 {t}
-        </div>
-      ))}
       {f.suggested.length > 0 && (
         <div className="fc-suggest" data-tut="suggested">
-          <div className="small">
-            <b>Suggested equipment for this pit:</b>
-          </div>
+          <div className="small muted">Suggested equipment</div>
           {f.suggested.map((id) => (
             <div key={id} className="equip-row">
               <span className="small">{EQUIPMENT[id].name}</span>

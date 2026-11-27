@@ -787,6 +787,28 @@ button.pulse {
 .forecast .kv {
   margin: 6px 0;
 }
+.fc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-alert {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  text-transform: none;
+  background: transparent;
+}
+.fc-alert.warn {
+  color: #ffb4ae;
+  border: 1px solid #a5524b;
+}
+.fc-alert.tip {
+  color: #b9c6d3;
+  border: 1px solid var(--line);
+}
 .fc-warn {
   color: #ffb4ae;
   margin: 4px 0;

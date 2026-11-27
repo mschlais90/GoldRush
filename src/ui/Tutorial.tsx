@@ -168,7 +168,7 @@ const STEPS: Step[] = [
   {
     title: 'Read the pit forecast',
     body: () =>
-      'This is the key to making money. The **Pit forecast** shows how much ore you will dig, and whether it is **gravel** or **hard rock**: that decides your equipment. **Gravel** washes in a sluice or trommel. **Hard rock** must be crushed (Crusher + Gravity, or a CIL mill); a sluice gets **0%** from rock! The ⚠ warnings list what is missing. **Don\'t lease yet**: rent starts the day you sign, and the permit isn\'t through.',
+      'This is the key to making money. The **Pit forecast** shows how much ore you will dig, and whether it is **gravel** or **hard rock**: that decides your equipment. **Gravel** washes in a sluice or trommel. **Hard rock** must be crushed (Crusher + Gravity, or a CIL mill); a sluice gets **0%** from rock! Tap the **⚠** button to see what is missing. **Don\'t lease yet**: rent starts the day you sign, and the permit isn\'t through.',
     tab: 'mine',
     target: () => 'forecast',
   },
