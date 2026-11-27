@@ -1,5 +1,5 @@
 // Phone only: a paid action waits here until the player confirms it.
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { GRID_D, LAYER_M, cx, cy } from '../../sim/geology/types';
 import { UNDERGROUND } from '../../sim/mining';
 import { COSTS, drillCost, drillDays, trenchCells } from '../../sim/prospecting';
@@ -35,8 +35,23 @@ export function describeTap(tool: Tool, c: number, trenchStart: number | null, d
 }
 
 export function ConfirmBar(p: { label?: string; text: ReactNode; onConfirm: () => void; onCancel: () => void; children?: ReactNode }) {
+  // Publish the bar's height as --confirm-h so the tutorial coach, its pill and toasts stack above it.
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement.style;
+    const set = () => root.setProperty('--confirm-h', `${el.offsetHeight + 6}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeProperty('--confirm-h');
+    };
+  }, []);
   return (
-    <div className="confirm-bar">
+    <div className="confirm-bar" ref={ref}>
       <div className="confirm-main">
         <div className="confirm-text">
           {p.label && <span className="small muted">{p.label}</span>}

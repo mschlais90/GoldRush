@@ -223,9 +223,17 @@ export function App() {
     </div>
   );
 
+  // on phones the button comes first (and is the tutorial's target, since the claim list is in a sheet),
+  // so the tutorial coach at the bottom never covers it
+  const officeBtn = (
+    <button data-tut={mobile ? 'land-office' : undefined} onClick={() => setOffice(true)}>
+      🏛 Visit the Land Office
+    </button>
+  );
   const welcome = (
     <div className="welcome">
       <h2>Welcome, prospector.</h2>
+      {mobile && officeBtn}
       <p>
         You have <b>{money(s.cash, false)}</b> and five years. Somewhere under these hills is gold, sitting in veins, creek
         gravels, and bonanza pockets.
@@ -237,10 +245,7 @@ export function App() {
         <li>Prove up a resource, get a permit, dig a pit, and pour gold.</li>
         <li>Sell proven claims or mine them, then buy bigger ones.</li>
       </ol>
-      {/* on phones the claim list is tucked in a sheet, so the tutorial points here instead */}
-      <button data-tut={mobile ? 'land-office' : undefined} onClick={() => setOffice(true)}>
-        🏛 Visit the Land Office
-      </button>
+      {!mobile && officeBtn}
     </div>
   );
 
@@ -498,7 +503,10 @@ export function App() {
             <>
               <div className="sheet-list">
                 {OVERLAYS.map((o) => (
-                  <button key={o.id} data-tut={`overlay-${o.id}`} className={`seg-item ${overlay === o.id ? 'active' : ''}`} onClick={() => setOverlay(o.id)}>
+                  <button key={o.id} data-tut={`overlay-${o.id}`} className={`seg-item ${overlay === o.id ? 'active' : ''}`} onClick={() => {
+                    setOverlay(o.id);
+                    setSheet(null); // back to the map to see the new layer
+                  }}>
                     {o.name}
                   </button>
                 ))}

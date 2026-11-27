@@ -1,5 +1,5 @@
 // Tutorial coach: a step list with highlight targets, map beacons and completion checks.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { endTutorial } from '../sim/game';
 import { pitForecast } from '../sim/forecast';
 import { Clue, LAYER_M } from '../sim/geology/types';
@@ -282,6 +282,13 @@ export function TutorialCoach({
     return () => clearTimeout(id);
   }, [complete, index, t]);
 
+  // Phone: when the highlighted control would sit under the coach, the coach moves to the top
+  // of the screen (null = docked at the bottom as usual; a number = its top edge in px).
+  const coachRef = useRef<HTMLDivElement>(null);
+  const [flipTop, setFlipTop] = useState<number | null>(null);
+  /** Where the coach sits when docked at the bottom, remembered while it is flipped. */
+  const docked = useRef<{ top: number; bottom: number } | null>(null);
+
   // highlight the element the player should use
   const target = step.target?.(ctx);
   useEffect(() => {
@@ -291,9 +298,51 @@ export function TutorialCoach({
     // Phone HUD: when the control is tucked inside a closed menu, glow the chip that opens it
     // (marked with data-tut-host = the target, or a prefix of it such as "overlay-").
     if (!els.length) els = [...document.querySelectorAll('[data-tut-host]')].filter((e) => target.startsWith(e.getAttribute('data-tut-host')!) && visible(e));
+    // Phone: once the action is waiting in the confirm bar, point at Confirm too
+    els.push(...[...document.querySelectorAll('[data-tut="confirm-action"]')].filter(visible));
     els.forEach((e) => e.classList.add('tut-glow'));
     if (els[0] && 'scrollIntoView' in els[0]) (els[0] as HTMLElement).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    return () => els.forEach((e) => e.classList.remove('tut-glow'));
+    // once any scrolling has settled, check whether the docked coach would hide a glowing control
+    const timer = setTimeout(() => {
+      const coach = coachRef.current;
+      if (!coach || !isPhone()) {
+        if (flipTop !== null) setFlipTop(null);
+        return;
+      }
+      if (flipTop === null) {
+        const r = coach.getBoundingClientRect();
+        docked.current = { top: r.top, bottom: r.bottom };
+      }
+      const d = docked.current;
+      if (!d) return;
+      const hidden = els.some((e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.bottom > d.top + 4 && r.top < d.bottom - 4;
+      });
+      if (!hidden) {
+        if (flipTop !== null) setFlipTop(null);
+        return;
+      }
+      const chips = document.querySelector('.hud-chips');
+      const top = Math.round(chips ? chips.getBoundingClientRect().bottom + 6 : 8);
+      if (flipTop !== top) setFlipTop(top);
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      els.forEach((e) => e.classList.remove('tut-glow'));
+    };
+  });
+
+  // Phone: tell bottom sheets how much of their foot the coach covers, so their content can
+  // scroll clear of it (and scrollIntoView keeps highlighted controls above it).
+  useLayoutEffect(() => {
+    const el = coachRef.current;
+    if (!el || flipTop !== null) return;
+    const root = document.documentElement.style;
+    root.setProperty('--coach-space', `calc(${el.offsetHeight}px + var(--strip-h) + var(--confirm-h, 0px) + 14px)`);
+    return () => {
+      root.removeProperty('--coach-space');
+    };
   });
 
   if (!t || t.done) return null;
@@ -311,7 +360,11 @@ export function TutorialCoach({
     );
   }
   return (
-    <div className={`coach ${complete ? 'complete' : ''}`}>
+    <div
+      ref={coachRef}
+      className={`coach ${complete ? 'complete' : ''} ${flipTop !== null ? 'flipped' : ''}`}
+      style={flipTop !== null ? { top: flipTop, bottom: 'auto' } : undefined}
+    >
       <div className="coach-head">
         <span className="coach-step">
           Step {index + 1} of {STEPS.length}
