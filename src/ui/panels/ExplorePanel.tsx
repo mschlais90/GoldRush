@@ -7,28 +7,36 @@ import type { GameState, Hole, Property } from '../../sim/state';
 import { getTruth } from '../../sim/truth';
 import { grade, gradeColor, money, rgb } from '../format';
 import { ClueIcon, type Overlay, type Tool } from '../map/MapCanvas';
+import { Help } from '../Help';
 import { PanIcon } from '../icons';
 
 interface ToolDef {
   id: Tool;
   name: React.ReactNode;
   cost: string;
+  /** Short "what to do" line shown under the tools while this one is selected. */
+  hint: string;
+  /** Full explanation, in the Prospecting help. */
   desc: string;
 }
 
 const TOOLS: ToolDef[] = [
-  { id: 'inspect', name: '🔍 Inspect', cost: '', desc: 'Hover or tap a cell to see what it is and what you know. Click a drill hole for its core log.' },
-  { id: 'walkover', name: '🥾 Walk-over', cost: `${money(COSTS.walkover.cost)} · ${COSTS.walkover.days}d`, desc: 'Geologist maps outcrops & surface clues in a radius.' },
+  { id: 'inspect', name: '🔍 Inspect', cost: '', hint: 'Tap a cell for details.', desc: 'Hover or tap a cell to see what it is and what you know. Click a drill hole for its core log.' },
+  { id: 'walkover', name: '🥾 Walk-over', cost: `${money(COSTS.walkover.cost)} · ${COSTS.walkover.days}d`, hint: 'Tap to map clues nearby.', desc: 'Geologist maps outcrops & surface clues in a radius.' },
   {
     id: 'pan',
     name: (
       <>
         <PanIcon /> Pan creek
       </>
-    ), cost: `${money(COSTS.pan.cost)} · ${COSTS.pan.days}d`, desc: 'Count gold colors in stream gravel. Gold travels downstream: follow the trail up to its source.' },
-  { id: 'soil', name: '🧪 Soil grid', cost: `${money(COSTS.soil.cost)} · ${COSTS.soil.days}d + ${COSTS.soil.labDays}d lab`, desc: '49 soil samples on a grid. Picks up near-surface gold; deep cover masks it.' },
-  { id: 'trench', name: '🚜 Trench', cost: `${money(COSTS.trench.costPerCell)}/cell · lab ${COSTS.trench.labDays}d`, desc: `Click start, then end (max ${COSTS.trench.maxLen} cells). Exact grades of the top ${COSTS.trench.layers * LAYER_M} m.` },
-  { id: 'drill', name: '🛢 Core drill', cost: 'see below', desc: 'Exact grade every 5 m down the hole. Expensive, and deeper costs more.' },
+    ),
+    cost: `${money(COSTS.pan.cost)} · ${COSTS.pan.days}d`,
+    hint: 'Tap a creek cell.',
+    desc: 'Count gold colors in stream gravel. Gold travels downstream: follow the trail up to its source.',
+  },
+  { id: 'soil', name: '🧪 Soil grid', cost: `${money(COSTS.soil.cost)} · ${COSTS.soil.days}d + ${COSTS.soil.labDays}d lab`, hint: 'Tap the centre of the grid.', desc: '49 soil samples on a grid. Picks up near-surface gold; deep cover masks it.' },
+  { id: 'trench', name: '🚜 Trench', cost: `${money(COSTS.trench.costPerCell)}/cell · lab ${COSTS.trench.labDays}d`, hint: `Tap start, then end (max ${COSTS.trench.maxLen} cells).`, desc: `Exact grades of the top ${COSTS.trench.layers * LAYER_M} m along the trench.` },
+  { id: 'drill', name: '🛢 Core drill', cost: 'see below', hint: 'Tap to drill.', desc: 'Exact grade every 5 m down the hole. Expensive, and deeper costs more.' },
 ];
 
 export const OVERLAYS: { id: Overlay; name: string }[] = [
@@ -58,9 +66,35 @@ export function ExplorePanel(props: Props) {
   const geoDone = geophysDone(p);
   const walkDone = walkAllDone(p);
   const busy = (lane: keyof Property['lanes']) => Math.max(0, p.lanes[lane] - props.s.day);
+  const crews = (
+    [
+      ['field', 'field'],
+      ['drill', 'rig'],
+      ['contractor', 'contractor'],
+    ] as const
+  )
+    .filter(([lane]) => busy(lane) > 0)
+    .map(([lane, name]) => `${name} ${busy(lane)}d`);
   return (
     <div className="panel">
-      <h3>Prospecting</h3>
+      <h3>
+        Prospecting
+        <Help title="Prospecting">
+          {TOOLS.map((t) => (
+            <p key={t.id}>
+              <b>{t.name}</b> {t.cost && <span className="muted">({t.cost})</span>}: {t.desc}
+            </p>
+          ))}
+          <p>
+            <b>Full walk-over</b> maps every clue on the claim; <b>IP geophysics</b> is an induced-polarization survey of the whole claim. Each
+            is done once per claim.
+          </p>
+          <p>
+            <b>Rush assays</b> get drill results back in {COSTS.drill.rushLabDays} days instead of {COSTS.drill.labDays}, at ×{COSTS.drill.rushMult} the cost.
+          </p>
+          <p>The field crew, drill rig and contractor each do one job at a time. "Busy" shows how many days until each is free.</p>
+        </Help>
+      </h3>
       <div className="tools">
         {TOOLS.map((t) => (
           <button key={t.id} data-tut={`tool-${t.id}`} className={`tool ${tool === t.id ? 'active' : ''}`} onClick={() => setTool(t.id)} title={t.desc}>
@@ -69,7 +103,7 @@ export function ExplorePanel(props: Props) {
           </button>
         ))}
       </div>
-      <p className="small muted">{TOOLS.find((t) => t.id === tool)?.desc}</p>
+      <p className="small muted">{TOOLS.find((t) => t.id === tool)?.hint}</p>
       {tool === 'drill' && (
         <div className="drill-opts">
           <label>
@@ -77,11 +111,11 @@ export function ExplorePanel(props: Props) {
             <input type="range" min={2} max={GRID_D} value={drillDepth} onChange={(e) => props.setDrillDepth(Number(e.target.value))} />
           </label>
           <label className="row">
-            <input type="checkbox" checked={rush} onChange={(e) => props.setRush(e.target.checked)} /> Rush assays (
-            {COSTS.drill.rushLabDays}d instead of {COSTS.drill.labDays}d, ×{COSTS.drill.rushMult} cost)
+            <input type="checkbox" checked={rush} onChange={(e) => props.setRush(e.target.checked)} /> Rush assays ({COSTS.drill.rushLabDays}d, ×
+            {COSTS.drill.rushMult})
           </label>
           <div className="small">
-            Cost <b>{money(drillCost(drillDepth, rush), false)}</b> · {drillDays(drillDepth)} days drilling
+            <b>{money(drillCost(drillDepth, rush), false)}</b> · {drillDays(drillDepth)}d drilling
           </div>
         </div>
       )}
@@ -104,9 +138,7 @@ export function ExplorePanel(props: Props) {
           {geoDone ? '✓ IP geophysics done' : `IP geophysics ${money(COSTS.geophys.cost)} · ${COSTS.geophys.days}d`}
         </button>
       </div>
-      <div className="small muted">
-        Crews busy: field {busy('field')}d · drill rig {busy('drill')}d · contractor {busy('contractor')}d
-      </div>
+      {crews.length > 0 && <div className="small muted">Busy: {crews.join(' · ')}</div>}
     </div>
   );
 }
@@ -132,7 +164,7 @@ export function CellInfo({
     return compact ? (
       <div className="cell-caption muted small">Tap a cell to see what's there.</div>
     ) : (
-      <div className="panel cellinfo muted small">Hover over or tap a cell on the map to see what's there.</div>
+      <div className="panel cellinfo muted small">Hover a cell for details.</div>
     );
   const k = p.knowledge;
   const surface = getTruth(p.seed, p.region); // public: stream only
@@ -246,11 +278,10 @@ export function CoreLog({ p, hole, revealCount }: { p: Property; hole: Hole; rev
       )}
       {hole.status === 'done' && shown >= grades.length && k.ob?.[hole.c] !== undefined && (
         <div className="small muted">
-          {k.ob[hole.c] === 0 ? 'Bedrock from surface.' : `Gravel to ${k.ob[hole.c] * LAYER_M} m, then hard rock.`} Gravel washes in a sluice or
-          trommel; rock needs crushing.
+          {k.ob[hole.c] === 0 ? 'Bedrock from surface.' : `Gravel to ${k.ob[hole.c] * LAYER_M} m, then hard rock.`}
         </div>
       )}
-      {hole.name.startsWith('Hist') && <div className="small muted">Historical data supplied by the seller. Trust, but verify.</div>}
+      {hole.name.startsWith('Hist') && <div className="small muted">Seller's historical data: verify it.</div>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { avgGrade, getModel, ounces, resourceReport, type ResourceClass } from '
 import { REGIONS } from '../../sim/regions';
 import type { GameState, Property } from '../../sim/state';
 import { grade, money, oz } from '../format';
+import { Help } from '../Help';
 import { store } from '../store';
 import { Sparkline } from './TopBar';
 
@@ -30,7 +31,17 @@ export function ReportPanel({ s, p }: { s: GameState; p: Property }) {
       <div className="muted small">
         {REGIONS[p.region].name} · bought day {p.boughtDay} for {money(p.purchasePrice)}
       </div>
-      <h4>Resource estimate (cutoff {grade(p.mine.cutoff)})</h4>
+      <h4>
+        Resource <span className="muted small">· cutoff {grade(p.mine.cutoff)}</span>
+        <Help title="Resource estimate">
+          <p>
+            <b>Measured</b> blocks have been sampled directly. <b>Indicated</b> (±25%) and <b>Inferred</b> (±60%) are interpolated
+            between samples: drill more to firm them up.
+          </p>
+          <p>Only blocks your estimate puts above the cutoff grade (set on the Mine tab) are counted.</p>
+          <p>In-situ value is all the gold in the table at today's price, before mining costs and recovery losses.</p>
+        </Help>
+      </h4>
       <table className="res">
         <thead>
           <tr>
@@ -46,9 +57,8 @@ export function ReportPanel({ s, p }: { s: GameState; p: Property }) {
           {row('Inferred', r.inferred, '±60%')}
         </tbody>
       </table>
-      <div className="small muted">
-        Measured = sampled blocks. Indicated/Inferred are interpolated: drill more to firm them up. In-situ value at today's price:{' '}
-        {money((ounces(r.measured) + ounces(r.indicated) + ounces(r.inferred)) * s.goldPrice)}
+      <div className="small">
+        <span className="muted">In-situ value:</span> {money((ounces(r.measured) + ounces(r.indicated) + ounces(r.inferred)) * s.goldPrice)}
       </div>
       <h4>Ledger</h4>
       <div className="kv">
@@ -69,11 +79,20 @@ export function ReportPanel({ s, p }: { s: GameState; p: Property }) {
           <b>{money(pnl)}</b>
         </span>
       </div>
-      <h4>Sell the claim</h4>
+      <h4>
+        Sell the claim
+        <Help title="Selling a claim">
+          <p>Buyers price the claim on the data you have gathered: proving up more gold raises the offer.</p>
+          <p>
+            Owned equipment is sold with it. Your permit bond comes back in full if you never dug; once you have mined or sunk a shaft, only
+            half is refunded.
+          </p>
+        </Help>
+      </h4>
       <div className="small">
-        A buyer would pay <b>{money(value, false)}</b> based on your data
-        {equipmentValue(p) > 0 && <> plus {money(equipmentValue(p))} for owned equipment</>}
-        {p.bond > 0 && <> plus your bond back</>}.
+        Offer <b>{money(value, false)}</b>
+        {equipmentValue(p) > 0 && <> + {money(equipmentValue(p))} equipment</>}
+        {p.bond > 0 && <> + bond</>}
       </div>
       {!confirmSell ? (
         <button className="secondary" onClick={() => setConfirmSell(true)}>
@@ -104,7 +123,15 @@ export function BankPanel({ s }: { s: GameState }) {
   const limit = creditLimit(s);
   return (
     <div className="panel">
-      <h3>Bank &amp; Bullion</h3>
+      <h3>
+        Bank &amp; Bullion
+        <Help title="Selling gold">
+          <p>Gold you hold is only worth something once you sell it. Holding is a bet that the price will rise.</p>
+          <p>
+            <b>Auto-sell</b> sells every ounce the mill pours at that day's price.
+          </p>
+        </Help>
+      </h3>
       <div className="kv">
         <span>Gold price</span>
         <span>${s.goldPrice.toFixed(2)}/oz</span>
@@ -128,15 +155,19 @@ export function BankPanel({ s }: { s: GameState }) {
           Sell half
         </button>
       </div>
-      <div className="small muted">Hold gold to bet on the price, or turn on auto-sell to bank it daily.</div>
-      <h4>Loans (9% APR)</h4>
+      <h4>
+        Loans <span className="muted small">· 9% APR</span>
+        <Help title="Loans">
+          <p>The bank lends against your equipment and proven resources. Drill out a deposit to raise your credit limit.</p>
+          <p>Interest accrues on what you owe; repay any time.</p>
+        </Help>
+      </h4>
       <div className="kv">
         <span>Owed</span>
         <span className={s.loan > 0 ? 'neg' : ''}>{money(s.loan, false)}</span>
         <span>Credit limit</span>
         <span>{money(limit, false)}</span>
       </div>
-      <div className="small muted">The bank lends against equipment and your proven resources. Drill out a deposit to borrow more.</div>
       <div className="row">
         <input type="number" step={10000} min={0} value={amt} onChange={(e) => setAmt(Math.max(0, Number(e.target.value)))} />
         <button onClick={() => store.dispatch({ type: 'borrow', amount: amt })}>Borrow</button>

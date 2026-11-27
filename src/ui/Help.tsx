@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-/** Small "?" button that opens an explanation in a modal, so long how-to text stays out of the panel. */
+/** Small "i" button that opens an explanation in a modal, so long how-to text stays out of the panel. */
 export function Help({
   title,
   children,
-  label = '?',
+  label = 'i',
   btnClass = 'help-btn',
   hint,
 }: {

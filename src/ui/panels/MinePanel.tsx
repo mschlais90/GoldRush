@@ -59,7 +59,22 @@ export function MinePanel({ s, p, tool, setTool, pitDepth, setPitDepth, stopeRan
       </div>
       <RecentResults p={p} />
 
-      <h4>Pit design</h4>
+      <h4>
+        Pit design
+        <Help title="Pit design">
+          <p>
+            Pick <b>✏ Paint pit</b>, set the <b>floor</b> depth, then click-drag on the map to dig that area down to it. A floor of 0 m
+            erases. Pit walls are sloped automatically.
+          </p>
+          <p>
+            <b>Cutoff grade</b>: blocks your estimate puts below this go to the waste dump; blocks above it go to the mill. A higher cutoff
+            mills less rock at a better grade.
+          </p>
+          <p>
+            <b>Gravel</b> washes in a sluice or trommel. <b>Hard rock</b> needs crushing (Crusher + Gravity, or a CIL mill).
+          </p>
+        </Help>
+      </h4>
       <div className="row wrap">
         <button data-tut="paint-pit" className={`tool-sm ${tool === 'pit' ? 'active' : ''}`} onClick={() => setTool(tool === 'pit' ? 'inspect' : 'pit')}>
           ✏ Paint pit
@@ -72,11 +87,9 @@ export function MinePanel({ s, p, tool, setTool, pitDepth, setPitDepth, stopeRan
           Clear plan
         </button>
       </div>
-      <div className="small muted">
-        Click-drag on the map to dig to the chosen floor (0 m erases). Walls are auto-sloped. {remaining} blocks left in plan.
-      </div>
+      {remaining > 0 && <div className="small muted">{remaining} blocks planned</div>}
       <label className="small">
-        Cutoff grade <b>{m.cutoff.toFixed(2)} g/t</b>. Blocks below this go to the waste dump.
+        Cutoff <b>{m.cutoff.toFixed(2)} g/t</b>
         <input type="range" min={0} max={MAX_CUTOFF} step={0.05} value={m.cutoff} onChange={(e) => send({ type: 'setCutoff', propId: p.id, cutoff: Number(e.target.value) })} />
       </label>
       <ForecastBox s={s} p={p} />
@@ -99,7 +112,20 @@ export function MinePanel({ s, p, tool, setTool, pitDepth, setPitDepth, stopeRan
 
       {EQUIP_CATEGORIES.map((cat) => (
         <div key={cat.name}>
-          <h4>{cat.name}</h4>
+          <h4>
+            {cat.name}
+            <Help title={cat.name}>
+              {EQUIP_ORDER.filter((id) => cat.kinds.includes(EQUIPMENT[id].kind)).map((id) => (
+                <p key={id}>
+                  <b>{EQUIPMENT[id].name}</b>: {EQUIPMENT[id].desc}
+                </p>
+              ))}
+              <p>
+                <b>Lease</b> costs nothing up front, but rent runs daily from the day you sign. <b>Buy</b> costs more now, and you get part of it
+                back when you sell.
+              </p>
+            </Help>
+          </h4>
           <div className="equip-shop">
             {EQUIP_ORDER.filter((id) => cat.kinds.includes(EQUIPMENT[id].kind)).map((id) => {
               const e = EQUIPMENT[id];
@@ -147,9 +173,8 @@ function RecentResults({ p }: { p: Property }) {
   const net = rev - cost;
   return (
     <div className={`results ${net >= 0 ? 'up' : 'down'}`}>
-      <span className="small muted">Last {rows.length} days</span>
-      <span className="small">
-        gold {money(rev)} − costs {money(cost)} = <b className={net >= 0 ? 'pos' : 'neg'}>{money(net)}</b>
+      <span className="small" title={`gold ${money(rev)} − costs ${money(cost)}`}>
+        <span className="muted">Last {rows.length} days:</span> <b className={net >= 0 ? 'pos' : 'neg'}>{money(net)}</b>
       </span>
     </div>
   );

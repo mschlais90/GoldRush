@@ -838,6 +838,9 @@ button.pulse {
   padding: 0;
   border-radius: 50%;
   font-size: 11px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: bold;
   line-height: 16px;
   vertical-align: middle;
   background: transparent;
