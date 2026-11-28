@@ -809,6 +809,10 @@ button.pulse {
   color: #b9c6d3;
   border: 1px solid var(--line);
 }
+.fc-slow {
+  color: #f2c14e;
+  font-weight: bold;
+}
 .fc-warn {
   color: #ffb4ae;
   margin: 4px 0;

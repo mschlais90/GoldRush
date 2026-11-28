@@ -195,6 +195,8 @@ function ForecastBox({ s, p }: { s: GameState; p: Property }) {
   const days = (d: number) => (Number.isFinite(d) ? `${Math.ceil(d)} d` : '—');
   const kt = (t: number) => `${Math.round(t / 1000).toLocaleString()}k t`;
   const ready = Number.isFinite(f.days);
+  // highlight the bottleneck once both stages can run and one clearly lags
+  const slowest = ready && f.oreT > 0 && Math.abs(f.digDays - f.millDays) > 0.1 * f.days ? (f.digDays > f.millDays ? 'dig' : 'mill') : null;
   const oreType =
     f.gravelOreT > 0 && f.rockOreT > 0
       ? `${Math.round(f.gravelOreT / 1000)}k gravel, ${Math.round(f.rockOreT / 1000)}k rock`
@@ -240,10 +242,13 @@ function ForecastBox({ s, p }: { s: GameState; p: Property }) {
         <span>{kt(f.wasteT)}</span>
         <span>Gold</span>
         <span>{ready ? `${Math.round(f.recoveredOz).toLocaleString()} of ${Math.round(f.containedOz).toLocaleString()} oz` : 'needs equipment'}</span>
+        <span>Time</span>
+        <span title="The slower of the two sets how long the pit takes">
+          <span className={slowest === 'dig' ? 'fc-slow' : ''}>dig {days(f.digDays)}</span> ·{' '}
+          <span className={slowest === 'mill' ? 'fc-slow' : ''}>mill {days(f.millDays)}</span>
+        </span>
         {ready && (
           <>
-            <span>Time</span>
-            <span title={`dig ${days(f.digDays)} · mill ${days(f.millDays)}`}>{days(f.days)}</span>
             <span>Profit</span>
             <span title={`${money(f.revenue)} gold − ${money(f.costs)} costs`}>
               <b className={f.profit >= 0 ? 'pos' : 'neg'}>{money(f.profit)}</b>
