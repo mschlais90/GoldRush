@@ -37,6 +37,8 @@ interface Props {
   marks?: number[];
   /** Touch only, pit/stope tools: 'move' makes one finger pan and inspect instead of painting. */
   paintMode?: 'move' | 'paint';
+  /** Ground is frozen: draw the claim under frost and snow, with the creek iced over. */
+  winter?: boolean;
 }
 
 /** Tools whose tap on touch acts immediately because they cost nothing. */
@@ -146,7 +148,7 @@ export function MapCanvas(p: Props) {
     drawStatic(ctx, drawSize / GRID_W, p, renderZ > 1.5 ? 1600 : 800);
     staticRef.current = cv;
     paint();
-  }, [p.prop, p.version, p.overlay, p.slice, p.selectedHole, size, drawSize]);
+  }, [p.prop, p.version, p.overlay, p.slice, p.selectedHole, p.winter, size, drawSize]);
 
   /** Blit the static layer, then water, sparkles and tool previews. */
   function paint(now = performance.now()) {
@@ -578,6 +580,9 @@ function drawStatic(ctx: CanvasRenderingContext2D, cs: number, p: Props, bitmapP
 
   drawPit(ctx, cs, prop);
 
+  // Winter: frost goes over the ground only, so overlays, clues, holes and outlines stay crisp on top
+  if (p.winter) drawFrost(ctx, cs, surface, prop.seed);
+
   // Fog of war over ground your geologists haven't walked
   drawField(ctx, size, (c) => (k.clues[c] < 0 && m.mined[c] === 0 ? [18, 24, 32, 0.42] : null));
 
@@ -732,12 +737,52 @@ function drawStatic(ctx: CanvasRenderingContext2D, cs: number, p: Props, bitmapP
 
   if (m.shaft) drawHeadframe(ctx, cx(m.shaft.c) * cs + cs / 2, cy(m.shaft.c) * cs + cs / 2, cs);
 
-  // Edge vignette
+  // Edge vignette (frosted glass in winter)
   const v = ctx.createRadialGradient(size / 2, size / 2, size * 0.45, size / 2, size / 2, size * 0.75);
   v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, 'rgba(0,0,0,0.35)');
+  v.addColorStop(1, p.winter ? 'rgba(225,238,250,0.32)' : 'rgba(0,0,0,0.35)');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, size, size);
+}
+
+/** Frost and patchy snow over the ground, with the creek iced over. Deterministic per claim. */
+function drawFrost(ctx: CanvasRenderingContext2D, cs: number, surface: ReturnType<typeof getTruth>, seed: number) {
+  const size = cs * GRID_W;
+  // cold, pale wash so the whole claim reads as winter
+  ctx.fillStyle = 'rgba(205,225,242,0.22)';
+  ctx.fillRect(0, 0, size, size);
+  // snow lying in drifts: coarse patches plus fine variation, smoothed by the upscale
+  drawField(ctx, size, (c) => {
+    const x = cx(c);
+    const y = cy(c);
+    const coarse = hash01(x >> 2, y >> 2, seed ^ 0x5a0) * 0.6 + hash01((x + 2) >> 2, (y + 2) >> 2, seed ^ 0x5a1) * 0.4;
+    const fine = hash01(x, y, seed ^ 0x5a2);
+    return [244, 248, 252, 0.1 + 0.22 * coarse + 0.08 * fine];
+  });
+  // iced-over creek: pale blue ice with a bright edge
+  let curve = curveCache.get(surface);
+  if (!curve) curveCache.set(surface, (curve = streamCurve(surface)));
+  if (curve.length > 2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(190,222,244,0.8)';
+    ctx.lineWidth = cs * 0.55;
+    strokeCurve(ctx, curve, cs);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = Math.max(1, cs * 0.12);
+    strokeCurve(ctx, curve, cs);
+    ctx.restore();
+  }
+  // glinting frost crystals
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  const dots = GRID_W * GRID_H * 0.6;
+  const r = Math.max(0.6, cs * 0.05);
+  for (let i = 0; i < dots; i++) {
+    const x = hash01(i, 1, seed) * size;
+    const y = hash01(i, 2, seed) * size;
+    ctx.fillRect(x, y, r, r);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -753,9 +798,9 @@ function drawDynamic(ctx: CanvasRenderingContext2D, cs: number, p: Props, hover:
   // Water shimmer flowing downstream
   let curve = curveCache.get(surface);
   if (!curve) curveCache.set(surface, (curve = streamCurve(surface)));
-  if (curve.length > 2) {
+  if (curve.length > 2 && !p.winter) {
     ctx.save();
-    // no water shimmer where the pit has cut through the creek
+    // frozen creeks don't flow; no water shimmer where the pit has cut through the creek
     const size = cs * GRID_W;
     ctx.beginPath();
     ctx.rect(0, 0, size, size);

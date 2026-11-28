@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { GRID_D, LAYER_M, cx, cy } from '../sim/geology/types';
 import { pitBlocksRemaining } from '../sim/mining';
 import { pitForecast } from '../sim/forecast';
-import { REGIONS } from '../sim/regions';
+import { REGIONS, isWinter } from '../sim/regions';
 import { money } from './format';
 import { MapCanvas, type Overlay, type Tool } from './map/MapCanvas';
 import { CellInfo, CoreLog, DrillHoleList, ExplorePanel, OVERLAYS } from './panels/ExplorePanel';
@@ -294,6 +294,7 @@ export function App() {
         pending={pending}
         paintMode={mobile && designMode === 'move' ? 'move' : 'paint'}
         marks={tutorialMarks(s, tutUi)}
+        winter={isWinter(REGIONS[p.region], s.day)}
       />
     ) : (
       <Reveal3D prop={p} version={version} cutoff={p.mine.cutoff} showShell={showShell} xray={xray} showTruth={showTruth && !!s.gameOver} />
